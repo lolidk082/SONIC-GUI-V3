@@ -1,0 +1,188 @@
+-- SONICGUI V1.03 - FINAL WITH TOGGLE
+local player = game.Players.LocalPlayer
+local UIS = game:GetService("UserInputService")
+
+-- State Variables
+local flying = false
+local godMode = false
+local infJumpEnabled = false
+
+-- Helper function to get fresh character components
+local function getChar()
+    local char = player.Character or player.CharacterAdded:Wait()
+    local hum = char:FindFirstChildOfClass("Humanoid")
+    local root = char:FindFirstChild("HumanoidRootPart")
+    return char, hum, root
+end
+
+-- 1. THE UI SETUP
+local sgui = Instance.new("ScreenGui", player:WaitForChild("PlayerGui"))
+sgui.Name = "SonicGUI_Final"
+sgui.ResetOnSpawn = false
+
+-- THE MAIN FRAME
+local mainFrame = Instance.new("Frame", sgui)
+mainFrame.Size = UDim2.new(0, 400, 0, 300)
+mainFrame.Position = UDim2.new(0.5, -200, 0.5, -150)
+mainFrame.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+mainFrame.Active = true
+mainFrame.Draggable = true 
+mainFrame.Visible = true -- Starts visible
+
+Instance.new("UICorner", mainFrame).CornerRadius = UDim.new(0, 10)
+local stroke = Instance.new("UIStroke", mainFrame)
+stroke.Color = Color3.fromRGB(0, 170, 255)
+stroke.Thickness = 2
+
+-- THE TOGGLE BUTTON (Small button to open/close)
+local toggleBtn = Instance.new("TextButton", sgui)
+toggleBtn.Size = UDim2.new(0, 80, 0, 30)
+toggleBtn.Position = UDim2.new(0, 10, 0.5, 0) -- Left side of screen
+toggleBtn.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+toggleBtn.Text = "SONIC: ON"
+toggleBtn.TextColor3 = Color3.new(1, 1, 1)
+toggleBtn.Font = Enum.Font.GothamBold
+toggleBtn.TextSize = 12
+
+Instance.new("UICorner", toggleBtn).CornerRadius = UDim.new(0, 6)
+local tStroke = Instance.new("UIStroke", toggleBtn)
+tStroke.Color = Color3.fromRGB(0, 170, 255)
+tStroke.Thickness = 1
+
+toggleBtn.MouseButton1Click:Connect(function()
+    mainFrame.Visible = not mainFrame.Visible
+    toggleBtn.Text = mainFrame.Visible and "SONIC: ON" or "SONIC: OFF"
+end)
+
+-- TITLE & SPEED INPUT
+local title = Instance.new("TextLabel", mainFrame)
+title.Size = UDim2.new(1, 0, 0, 40)
+title.BackgroundTransparency = 1
+title.Text = "SONIC GUI V1.03"
+title.TextColor3 = Color3.new(1, 1, 1)
+title.Font = Enum.Font.GothamBold
+title.TextSize = 16
+
+local speedInput = Instance.new("TextBox", mainFrame)
+speedInput.Size = UDim2.new(1, -40, 0, 35)
+speedInput.Position = UDim2.new(0, 20, 0, 45)
+speedInput.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+speedInput.Text = ""
+speedInput.PlaceholderText = "Enter Speed (e.g. 100)"
+speedInput.TextColor3 = Color3.new(1, 1, 1)
+speedInput.Font = Enum.Font.GothamSemibold
+speedInput.TextSize = 14
+Instance.new("UICorner", speedInput).CornerRadius = UDim.new(0, 6)
+
+speedInput.FocusLost:Connect(function(enterPressed)
+    if enterPressed then
+        local num = tonumber(speedInput.Text)
+        if num then
+            local _, hum = getChar()
+            if hum then hum.WalkSpeed = num end
+        end
+        speedInput.Text = "" 
+    end
+end)
+
+-- BUTTON CONTAINER
+local container = Instance.new("ScrollingFrame", mainFrame)
+container.Size = UDim2.new(1, -20, 1, -100)
+container.Position = UDim2.new(0, 10, 0, 90)
+container.BackgroundTransparency = 1
+container.BorderSizePixel = 0
+container.ScrollBarThickness = 4
+container.AutomaticCanvasSize = Enum.AutomaticSize.Y
+
+local grid = Instance.new("UIGridLayout", container)
+grid.CellSize = UDim2.new(0, 115, 0, 45)
+grid.CellPadding = UDim2.new(0, 8, 0, 8)
+grid.HorizontalAlignment = Enum.HorizontalAlignment.Center
+
+-- 2. BUTTON CREATOR
+local function createBtn(name, color, callback)
+    local btn = Instance.new("TextButton", container)
+    btn.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+    btn.Text = name
+    btn.TextColor3 = Color3.new(1, 1, 1)
+    btn.Font = Enum.Font.GothamSemibold
+    btn.TextSize = 11
+    Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 6)
+    local bStroke = Instance.new("UIStroke", btn)
+    bStroke.Color = color
+    bStroke.Thickness = 1
+    btn.MouseButton1Click:Connect(callback)
+end
+
+-- 3. CORE LOGIC
+local function toggleFly()
+    flying = not flying
+    local char, hum, root = getChar()
+    if flying and root then
+        local bv = Instance.new("BodyVelocity")
+        bv.Name = "SonicFly"
+        bv.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
+        bv.Parent = root
+        task.spawn(function()
+            while flying and root and root.Parent do
+                bv.Velocity = workspace.CurrentCamera.CFrame.LookVector * 100
+                task.wait()
+            end
+            if bv then bv:Destroy() end
+        end)
+    end
+end
+
+task.spawn(function()
+    while task.wait(0.1) do
+        if godMode then
+            local _, hum = getChar()
+            if hum then hum.MaxHealth = 1e7; hum.Health = 1e7 end
+        end
+    end
+end)
+
+UIS.JumpRequest:Connect(function()
+    if infJumpEnabled then
+        local _, hum = getChar()
+        if hum then hum:ChangeState(Enum.HumanoidStateType.Jumping) end
+    end
+end)
+
+-- 4. APPLY BUTTONS
+createBtn("Fly (Toggle)", Color3.new(1, 1, 1), toggleFly)
+createBtn("Inf Jump (On)", Color3.fromRGB(255, 170, 0), function() infJumpEnabled = not infJumpEnabled end)
+createBtn("God Mode", Color3.new(0, 1, 0), function() godMode = not godMode end)
+
+createBtn("Self Destruct", Color3.new(1, 0, 0), function()
+    local char, hum, root = getChar()
+    if not char or not root then return end
+    task.spawn(function()
+        for i = 1, 10 do
+            for _, part in ipairs(char:GetDescendants()) do
+                if part:IsA("BasePart") then part.Color = Color3.fromRGB(255, 0, 0) end
+            end
+            task.wait(0.15)
+            for _, part in ipairs(char:GetDescendants()) do
+                if part:IsA("BasePart") then part.Color = Color3.fromRGB(163, 162, 165) end
+            end
+            task.wait(0.15)
+        end
+        local bypass = Instance.new("BodyVelocity", root)
+        bypass.MaxForce = Vector3.new(1,1,1) * math.huge
+        bypass.Velocity = Vector3.new(0, 1000, 0) 
+        local boom = Instance.new("Explosion", workspace)
+        boom.Position = root.Position
+        boom.BlastRadius = 30
+        boom.BlastPressure = 1000000 
+        boom.DestroyJointRadiusPercent = 1 
+        task.wait(0.1)
+        hum.Health = 0
+        bypass:Destroy()
+    end)
+end)
+
+createBtn("Reset Speed", Color3.new(0.5, 0.5, 0.5), function()
+    local _, hum = getChar()
+    if hum then hum.WalkSpeed = 16 end
+end)
